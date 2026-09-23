@@ -10,7 +10,7 @@ Kotlin/Native (Apple, Linux, Windows), Kotlin/JS and Kotlin/Wasm.
 ```kotlin
 plugins {
     kotlin("multiplatform")
-    id("cn.enaium.embedresource")
+    id("cn.enaium.embedresource") version "1.0.0"
 }
 
 embedres {
@@ -36,8 +36,14 @@ Resources.paths.forEach(::println)
 
 ## Status
 
-The plugin and the runtime are built and verified in this repository, but not published yet: the samples consume them
-through Gradle composite builds (`includeBuild`). The coordinates above are what publishing will use.
+Published as `1.0.0`:
+
+* Gradle Plugin Portal: `id("cn.enaium.embedresource") version "1.0.0"`
+* Maven Central: `cn.enaium:embed-resource-gradle-plugin`, `cn.enaium:embed-resource-runtime` and
+  `cn.enaium:embed-resource-compressor`
+
+The samples in this repository build the plugin and the runtime from source through Gradle composite builds, so they
+always exercise the code under review rather than the released artifacts.
 
 ## How it works
 
@@ -153,9 +159,27 @@ cache and the build cache all work:
 ./gradlew --build-cache clean jvmTest     # :embedResources and :compileKotlinJvm come FROM-CACHE
 ```
 
+## Releasing
+
+Each module publishes with [com.vanniktech.maven.publish](https://github.com/vanniktech/gradle-maven-publish-plugin)
+to the Central Portal, and the plugin additionally publishes to the Gradle Plugin Portal:
+
+```bash
+cd embed-resource-compressor && ../gradlew publishToMavenCentral
+cd embed-resource-runtime && ../gradlew publishToMavenCentral
+cd embed-resource-gradle-plugin && ../gradlew publishToMavenCentral publishPlugins
+```
+
+The order matters: the plugin's POM depends on the compressor, and the Plugin Portal resolves the plugin's
+dependencies from Maven Central.
+
+Credentials and signing keys live in `~/.gradle/gradle.properties`: `mavenCentralUsername`/`mavenCentralPassword` for
+the Central Portal, `signing.keyId`/`signing.password`/`signing.secretKeyRingFile` for the signatures, and
+`gradle.publish.key`/`gradle.publish.secret` for the Gradle Plugin Portal. The plugin declares its
+`configurationCache` compatibility through `org.gradle.plugin.compatibility`.
+
 ## Not implemented yet
 
-* Publishing to a repository (Maven Central).
 * Deduplication of identical resources: two files with the same content are embedded twice.
 * Caching of decoded resources: every read decodes again.
 * Type-safe accessors such as `Resources.images.logo`.

@@ -1,7 +1,10 @@
+import org.gradle.plugin.compatibility.compatibility
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.maven.publish)
+    alias(libs.plugins.plugin.publish)
     `java-gradle-plugin`
 }
 
@@ -63,16 +66,63 @@ dependencies {
 }
 
 gradlePlugin {
+    website.set("https://github.com/Enaium/embed-resource-kmp")
+    vcsUrl.set("https://github.com/Enaium/embed-resource-kmp")
+
     plugins {
         create("embedResource") {
             id = "cn.enaium.embedresource"
             implementationClass = "cn.enaium.resources.gradle.EmbedResourcePlugin"
             displayName = "Embed resource"
             description = "Embeds resource files into Kotlin Multiplatform sources as zlib compressed byte data."
+            tags.set(listOf("kotlin", "multiplatform", "resources", "embedding", "compression"))
+
+            compatibility {
+                features {
+                    // The task is cacheable, its inputs and outputs are declared, and the plugin is verified with
+                    // `--configuration-cache` in integration-tests/simple-multiplatform.
+                    configurationCache.set(true)
+                }
+            }
         }
     }
 }
 
 tasks.test {
     useJUnitPlatform()
+}
+
+// ===== Publishing =====
+// The plugin goes to the Gradle Plugin Portal (com.gradle.plugin-publish, credentials in
+// ~/.gradle/gradle.properties as gradle.publish.key/secret) and to Maven Central
+// (com.vanniktech.maven.publish), because the Portal serves the artifacts from Central.
+mavenPublishing {
+    publishToMavenCentral(true)
+    signAllPublications()
+
+    coordinates("cn.enaium", "embed-resource-gradle-plugin", project.version.toString())
+
+    pom {
+        name = "embed-resource-gradle-plugin"
+        description = "Gradle plugin that embeds resource files into Kotlin Multiplatform sources as zlib compressed byte data."
+        url = "https://github.com/Enaium/embed-resource-kmp"
+        licenses {
+            license {
+                name = "MIT License"
+                url = "https://spdx.org/licenses/MIT.html"
+            }
+        }
+        developers {
+            developer {
+                id = "enaium"
+                name = "Enaium"
+                url = "https://github.com/Enaium"
+            }
+        }
+        scm {
+            url = "https://github.com/Enaium/embed-resource-kmp"
+            connection = "scm:git:git@github.com:Enaium/embed-resource-kmp.git"
+            developerConnection = "scm:git:git@github.com:Enaium/embed-resource-kmp.git"
+        }
+    }
 }

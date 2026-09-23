@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.maven.publish)
 }
 
 group = "cn.enaium"
@@ -72,5 +73,39 @@ kotlin {
 tasks.withType<KotlinNativeTest>().configureEach {
     if (name != "macosArm64Test") {
         enabled = false
+    }
+}
+
+// ===== Publishing (com.vanniktech.maven.publish) =====
+mavenPublishing {
+    // Central Portal; credentials and signing keys come from ~/.gradle/gradle.properties
+    // (mavenCentralUsername/Password, signing.*).
+    publishToMavenCentral(true)
+    signAllPublications()
+
+    coordinates("cn.enaium", "embed-resource-runtime", project.version.toString())
+
+    pom {
+        name = "embed-resource-runtime"
+        description = "Runtime that decodes resource payloads embedded by the cn.enaium.embedresource Gradle plugin, on every Kotlin target."
+        url = "https://github.com/Enaium/embed-resource-kmp"
+        licenses {
+            license {
+                name = "MIT License"
+                url = "https://spdx.org/licenses/MIT.html"
+            }
+        }
+        developers {
+            developer {
+                id = "enaium"
+                name = "Enaium"
+                url = "https://github.com/Enaium"
+            }
+        }
+        scm {
+            url = "https://github.com/Enaium/embed-resource-kmp"
+            connection = "scm:git:git@github.com:Enaium/embed-resource-kmp.git"
+            developerConnection = "scm:git:git@github.com:Enaium/embed-resource-kmp.git"
+        }
     }
 }
