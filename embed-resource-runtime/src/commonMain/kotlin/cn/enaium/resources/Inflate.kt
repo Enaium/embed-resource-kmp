@@ -208,6 +208,9 @@ internal object PureInflater {
                 if (left < 0) return left
             }
 
+            // The insertion below advances these offsets, so they are rebuilt from zero for every table: a stream has
+            // many dynamic blocks, each with its own code lengths.
+            offsets.fill(0)
             for (bits in 1 until MAX_BITS) {
                 offsets[bits + 1] = offsets[bits] + count[bits]
             }
