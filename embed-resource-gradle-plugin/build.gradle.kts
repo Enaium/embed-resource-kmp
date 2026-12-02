@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "cn.enaium"
-version = "1.0.0"
+version = "1.0.1"
 
 kotlin {
     compilerOptions {
@@ -56,7 +56,7 @@ kotlin {
 
 dependencies {
     // Substituted by the compressor build, which is included by this build and by the repository's root build.
-    implementation("cn.enaium:embed-resource-compressor:1.0.0")
+    implementation("cn.enaium:embed-resource-compressor:1.0.1")
 
     // Only the Kotlin plugins that the consuming build applies are needed: the Kotlin Multiplatform and Kotlin/JVM
     // extensions are touched from plugin callbacks that run after those plugins are on the classpath.

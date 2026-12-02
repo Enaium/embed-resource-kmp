@@ -10,7 +10,7 @@ Kotlin/Native (Apple, Linux, Windows), Kotlin/JS and Kotlin/Wasm.
 ```kotlin
 plugins {
     kotlin("multiplatform")
-    id("cn.enaium.embedresource") version "1.0.0"
+    id("cn.enaium.embedresource") version "1.0.1"
 }
 
 embedres {
@@ -36,9 +36,9 @@ Resources.paths.forEach(::println)
 
 ## Status
 
-Published as `1.0.0`:
+Published as `1.0.1`:
 
-* Gradle Plugin Portal: `id("cn.enaium.embedresource") version "1.0.0"`
+* Gradle Plugin Portal: `id("cn.enaium.embedresource") version "1.0.1"`
 * Maven Central: `cn.enaium:embed-resource-gradle-plugin`, `cn.enaium:embed-resource-runtime` and
   `cn.enaium:embed-resource-compressor`
 

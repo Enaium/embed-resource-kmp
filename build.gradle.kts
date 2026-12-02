@@ -5,7 +5,7 @@ plugins {
 
 subprojects {
     group = "cn.enaium"
-    version = "1.0.0"
+    version = "1.0.1"
 }
 
 // Tasks of included builds are not part of a plain `build`, so all of them are wired into `check`. (`clean` is not

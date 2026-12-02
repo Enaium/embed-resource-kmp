@@ -22,7 +22,7 @@ val androidJvmClasspath by configurations.creating {
 }
 
 dependencies {
-    androidJvmClasspath("cn.enaium:embed-resource-runtime:1.0.0")
+    androidJvmClasspath("cn.enaium:embed-resource-runtime:1.0.1")
 }
 
 val verifyAndroidVariant by tasks.registering {
