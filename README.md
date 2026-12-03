@@ -79,7 +79,7 @@ resources/                    build time                           run time
   it to the project itself; declaring a newer version explicitly is enough to override it.
 * **The runtime needs one dependency.** zstd is decoded by
   [cn.enaium.zstd:zstd-kmp](https://github.com/Enaium/zstd-kmp), which publishes JVM, Android, Linux, Windows,
-  macOS arm64, iOS, tvOS arm64/simulator, Kotlin/JS and Kotlin/Wasm artifacts. zlib uses `java.util.zip.Inflater` on
+  macOS arm64/x64, iOS, tvOS arm64/simulator, Kotlin/JS and Kotlin/Wasm artifacts. zlib uses `java.util.zip.Inflater` on
   the JVM and a pure Kotlin inflater (`puff`-style, RFC 1950/1951) everywhere else.
 
 ## DSL
@@ -135,10 +135,10 @@ would collide - `logo.png` and `logo.jpg` without the extension - fail the build
 | Target | zlib | zstd | Tested here |
 |---|---|---|---|
 | JVM, Android | `java.util.zip.Inflater` | `zstd-kmp` | `jvmTest` |
-| macOS arm64, iOS, tvOS arm64/simulator | pure Kotlin inflater | `zstd-kmp` | `macosArm64Test`, the others compiled |
+| macOS arm64/x64, iOS, tvOS arm64/simulator | pure Kotlin inflater | `zstd-kmp` | `macosArm64Test` + `macosX64Test`, the others compiled |
 | Linux x64 / arm64, Windows x64 | pure Kotlin inflater | `zstd-kmp` | compiled here, tested on their own hosts |
 | Kotlin/JS, Kotlin/Wasm (JS) | pure Kotlin inflater | `zstd-kmp`, npm init required | compiled here, tests run without zstd |
-| macOS x64, tvOS x64, watchOS, Kotlin/Wasm (WASI) | pure Kotlin inflater | - | compiled only |
+| tvOS x64, watchOS, Kotlin/Wasm (WASI) | pure Kotlin inflater | - | compiled only |
 
 On Kotlin/JS and Kotlin/Wasm `zstd-kmp` drives an Emscripten build of zstd through its npm package. The host has to
 load that package and initialize it before the application starts:
@@ -154,13 +154,14 @@ load that package and initialize it before the application starts:
 The JVM artifacts of `zstd-kmp` are compiled for Java 21, so JVM consumers that pin the Java runtime version have to
 pin 21 or newer.
 
-macOS x64, tvOS x64, watchOS and Kotlin/Wasm (WASI) have no zstd decoder yet, because
+tvOS x64, watchOS and Kotlin/Wasm (WASI) have no zstd decoder yet, because
 [cn.enaium.zstd:zstd-kmp](https://github.com/Enaium/zstd-kmp) publishes no artifacts for them: the plugin fails the
 build with a hint to use `compression.algorithm ZLIB` when a project with such a target asks for zstd.
 
 Android has no target of its own: an `androidJvm` compilation consumes the JVM artifact, which is what
-`integration-tests/android-consumer` asserts. Test tasks of native targets other than the host's are disabled in this
-repository; they need their own machine, a booted simulator or a device.
+`integration-tests/android-consumer` asserts. Test tasks of native targets other than the host's and `macosX64` are
+disabled in this repository; they need their own machine, a booted simulator or a device. `macosX64` runs through
+Rosetta on Apple Silicon.
 
 ## Repository layout
 
@@ -223,8 +224,8 @@ the Central Portal, `signing.keyId`/`signing.password`/`signing.secretKeyRingFil
 ## Not implemented yet
 
 * A platform `zlib` fast path for Kotlin/Native (the pure Kotlin inflater is used instead).
-* zstd on macOS x64, tvOS x64, watchOS and Kotlin/Wasm (WASI), which `cn.enaium.zstd:zstd-kmp` publishes no
-  artifacts for; those targets fall back to zlib.
+* zstd on tvOS x64, watchOS and Kotlin/Wasm (WASI), which `cn.enaium.zstd:zstd-kmp` publishes no artifacts for;
+  those targets fall back to zlib.
 
 ## License
 

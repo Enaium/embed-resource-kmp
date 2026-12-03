@@ -21,10 +21,10 @@ public abstract class EmbedResourceCompression @Inject constructor(objects: Obje
      * Compression format. Defaults to [CompressionAlgorithm.ZSTD].
      *
      * zstd is decoded by [cn.enaium.zstd:zstd-kmp](https://github.com/Enaium/zstd-kmp), which publishes JVM,
-     * Android, Linux, Windows, macOS arm64, iOS, tvOS arm64/simulator, Kotlin/JS and Kotlin/Wasm (JS) artifacts; on
-     * Kotlin/JS and Kotlin/Wasm the host has to load and initialize the `@enaium/zstd-kmp` npm package before the
-     * application starts. macOS x64, tvOS x64, watchOS and Kotlin/Wasm (WASI) have no decoder: the build fails with a
-     * hint to use [CompressionAlgorithm.ZLIB] when such a target is present.
+     * Android, Linux, Windows, macOS arm64/x64, iOS, tvOS arm64/simulator, Kotlin/JS and Kotlin/Wasm (JS) artifacts;
+     * on Kotlin/JS and Kotlin/Wasm the host has to load and initialize the `@enaium/zstd-kmp` npm package before the
+     * application starts. tvOS x64, watchOS and Kotlin/Wasm (WASI) have no decoder: the build fails with a hint to use
+     * [CompressionAlgorithm.ZLIB] when such a target is present.
      */
     public val algorithm: Property<CompressionAlgorithm> = objects.property(CompressionAlgorithm::class.java)
         .convention(CompressionAlgorithm.ZSTD)

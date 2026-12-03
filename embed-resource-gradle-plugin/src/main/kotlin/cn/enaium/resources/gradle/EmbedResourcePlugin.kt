@@ -78,7 +78,6 @@ public class EmbedResourcePlugin : Plugin<Project> {
                 when (kotlinTarget.platformType) {
                     KotlinPlatformType.wasm -> kotlinTarget.name == "wasmWasi"
                     KotlinPlatformType.native -> kotlinTarget.name.startsWith("watchos") ||
-                        kotlinTarget.name == "macosX64" ||
                         kotlinTarget.name == "tvosX64"
                     else -> false
                 }

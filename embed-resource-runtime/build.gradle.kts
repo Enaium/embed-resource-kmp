@@ -62,9 +62,9 @@ kotlin {
         wasmJsMain.get().dependsOn(nonJvmMain)
         wasmWasiMain.get().dependsOn(nonJvmMain)
 
-        // cn.enaium.zstd:zstd-kmp publishes jvm, android, linux, mingw, macosArm64, iosArm64/iosX64/iosSimulatorArm64,
-        // tvosArm64/tvosSimulatorArm64, js and wasmJs variants, so the dependency lives in a source set that only those
-        // targets depend on.
+        // cn.enaium.zstd:zstd-kmp publishes jvm, android, linux, mingw, macosArm64/macosX64,
+        // iosArm64/iosX64/iosSimulatorArm64, tvosArm64/tvosSimulatorArm64, js and wasmJs variants, so the dependency
+        // lives in a source set that only those targets depend on.
         val zstdMain by creating {
             dependsOn(commonMain.get())
             dependencies {
@@ -75,6 +75,7 @@ kotlin {
         linuxMain.get().dependsOn(zstdMain)
         mingwMain.get().dependsOn(zstdMain)
         macosArm64Main.get().dependsOn(zstdMain)
+        macosX64Main.get().dependsOn(zstdMain)
         iosMain.get().dependsOn(zstdMain)
         tvosArm64Main.get().dependsOn(zstdMain)
         tvosSimulatorArm64Main.get().dependsOn(zstdMain)
@@ -85,7 +86,6 @@ kotlin {
         val zstdUnsupportedMain by creating {
             dependsOn(commonMain.get())
         }
-        macosX64Main.get().dependsOn(zstdUnsupportedMain)
         tvosX64Main.get().dependsOn(zstdUnsupportedMain)
         watchosMain.get().dependsOn(zstdUnsupportedMain)
         wasmWasiMain.get().dependsOn(zstdUnsupportedMain)
@@ -100,14 +100,17 @@ kotlin {
         }
         jvmTest.get().dependsOn(zstdTest)
         macosArm64Test.get().dependsOn(zstdTest)
+        macosX64Test.get().dependsOn(zstdTest)
     }
 }
 
-// Test binaries of the other native targets need their own machine, a booted simulator or a device: this build only
-// runs the tests of the host target, every other target is compiled and linked in its own environment.
+// Test binaries of the other native targets need their own machine, a booted simulator or a device: this build runs
+// the tests of the host target and of macosX64 (through Rosetta on Apple Silicon), every other target is compiled and
+// linked in its own environment.
 tasks.withType<KotlinNativeTest>().configureEach {
-    if (name != "macosArm64Test") {
-        enabled = false
+    when (name) {
+        "macosArm64Test", "macosX64Test" -> enabled = true
+        else -> enabled = false
     }
 }
 
