@@ -13,7 +13,7 @@ import cn.enaium.resources.gradle.AccessorMode
 
 plugins {
     kotlin("multiplatform")
-    id("cn.enaium.embedresource") version "1.1.0"
+    id("cn.enaium.embedresource") version "1.1.1"
 }
 
 embedres {
@@ -41,10 +41,10 @@ Resources.paths.forEach(::println)
 
 ## Status
 
-Published: **1.1.0**, which adds resource deduplication, decoded-resource caching, type-safe accessors and zstd
-compression.
+Published: **1.1.1**, which adds zstd decoding on macOS x64 to the 1.1.0 features: resource deduplication,
+decoded-resource caching, type-safe accessors and zstd compression.
 
-* Gradle Plugin Portal: `id("cn.enaium.embedresource") version "1.1.0"`
+* Gradle Plugin Portal: `id("cn.enaium.embedresource") version "1.1.1"`
 * Maven Central: `cn.enaium:embed-resource-gradle-plugin`, `cn.enaium:embed-resource-runtime` and
   `cn.enaium:embed-resource-compressor`
 
