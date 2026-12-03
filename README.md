@@ -3,18 +3,22 @@
 A Gradle plugin that embeds files into Kotlin sources, so an application ships its resources with the code instead of
 reading them from a file system, a classpath or a platform bundle.
 
-Resources are zlib compressed at build time and decoded on the device by a small dependency-free Kotlin Multiplatform
-runtime. The generated code lives in `commonMain`, so the same call works on every target of a project: JVM, Android,
-Kotlin/Native (Apple, Linux, Windows), Kotlin/JS and Kotlin/Wasm.
+Resources are compressed at build time - zstd by default, zlib where zstd is not available - and decoded on the device
+by a small Kotlin Multiplatform runtime. Identical files are embedded once, decoded bytes are cached, and the generated
+code lives in `commonMain`, so the same call works on every target of a project: JVM, Android, Kotlin/Native (Apple,
+Linux, Windows), Kotlin/JS and Kotlin/Wasm.
 
 ```kotlin
+import cn.enaium.resources.gradle.AccessorMode
+
 plugins {
     kotlin("multiplatform")
-    id("cn.enaium.embedresource") version "1.0.1"
+    id("cn.enaium.embedresource") version "1.1.0"
 }
 
 embedres {
     packageName.set("com.example.resources")
+    accessors.set(AccessorMode.WITHOUT_EXTENSION)   // Resources.images.logo
 }
 ```
 
@@ -24,6 +28,7 @@ sources, so no build script has to declare either.
 
 ```kotlin
 // Anything below src/commonMain/resources is embedded, with `/` separated paths relative to that directory.
+val icon: ByteArray = Resources.images.logo          // generated accessor for images/logo.png
 val config = Resources.readText("config/app.properties")
 val icon = Resources.readBytes("images/logo.png")
 
@@ -36,9 +41,10 @@ Resources.paths.forEach(::println)
 
 ## Status
 
-Published as `1.0.1`:
+Published: **1.1.0**, which adds resource deduplication, decoded-resource caching, type-safe accessors and zstd
+compression.
 
-* Gradle Plugin Portal: `id("cn.enaium.embedresource") version "1.0.1"`
+* Gradle Plugin Portal: `id("cn.enaium.embedresource") version "1.1.0"`
 * Maven Central: `cn.enaium:embed-resource-gradle-plugin`, `cn.enaium:embed-resource-runtime` and
   `cn.enaium:embed-resource-compressor`
 
@@ -48,29 +54,33 @@ always exercise the code under review rather than the released artifacts.
 ## How it works
 
 ```
-resources/                    build time                          run time
-├── config/app.properties     scan visible files                  lookup path
-├── i18n/en.txt          ───► zlib compress, keep the smaller ───► Base64 decode
-└── images/logo.png           Base64 into Kotlin string constants  inflate (if compressed)
-                              generate facade + data objects       size + checksum verified
+resources/                    build time                           run time
+├── config/app.properties     scan, hash, deduplicate              lookup path, cache
+├── i18n/en.txt          ───► zstd compress, keep the smaller ───► Base64 decode
+└── images/logo.png           Base64 into Kotlin string constants   inflate (if compressed)
+                              generate facade, accessors, data     size and checksum verified
 ```
 
-* **Compression is per file and optional.** A payload is stored as it is whenever zlib does not make it smaller, so
-  PNG, JPEG or ZIP files never pay for a wrapper they cannot win back. `compression { enabled.set(false) }` turns
+* **Compression is per file and optional.** A payload is stored as it is whenever the compressor does not make it
+  smaller, so PNG, JPEG or ZIP files never pay for a frame they cannot win back. zstd is the default; zlib is the
+  alternative and the only option on targets zstd does not cover. `compression { enabled.set(false) }` turns
   compression off entirely.
+* **Identical content is embedded once.** Resources are hashed with SHA-256 and files with the same bytes share one
+  payload, one `EmbeddedResource` and one decoded cache entry.
 * **Payloads become Base64 string constants, not `byteArrayOf(...)`.** A `byteArrayOf` call with tens of thousands of
   arguments is orders of magnitude slower to parse and compile, and a class file cannot hold a string constant larger
   than 64 KiB. Payloads are therefore split into chunks (16 KiB by default) and chunks are grouped into source files
   (32 per file by default).
-* **Decoding happens on read.** `readBytes` and `readText` decode and decompress on every call and hand out a fresh
-  array, so nothing is cached and the caller owns the result. Corrupt or truncated data fails with
-  `IllegalStateException` instead of returning wrong bytes: the decoded size and the zlib Adler-32 checksum are
-  verified.
+* **Decoding happens on first read and is cached.** `readBytes` and `readText` decode on first use and keep the bytes
+  when `cacheDecoded` is on (the default), so later reads cost a copy instead of another frame decode. Every read hands
+  out a fresh array, so mutating it never corrupts the cache. Corrupt or truncated data fails with
+  `IllegalStateException` instead of returning wrong bytes: the decoded size and the frame checksum are verified.
 * **The plugin declares the runtime.** The runtime artifact is versioned together with the plugin, so the plugin adds
   it to the project itself; declaring a newer version explicitly is enough to override it.
-* **The runtime needs no platform library.** JVM and Android use `java.util.zip.Inflater`; Kotlin/Native, Kotlin/JS and
-  Kotlin/Wasm use a pure Kotlin inflater (`puff`-style, RFC 1950/1951), which keeps every non-JVM target identical and
-  free of extra native dependencies.
+* **The runtime needs one dependency.** zstd is decoded by
+  [cn.enaium.zstd:zstd-kmp](https://github.com/Enaium/zstd-kmp), which publishes JVM, Android, Linux, Windows,
+  macOS arm64, iOS, tvOS arm64/simulator, Kotlin/JS and Kotlin/Wasm artifacts. zlib uses `java.util.zip.Inflater` on
+  the JVM and a pure Kotlin inflater (`puff`-style, RFC 1950/1951) everywhere else.
 
 ## DSL
 
@@ -81,8 +91,11 @@ Everything is configured through the `embedres` extension:
 | `sourceDirectory` | `src/commonMain/resources` | Directory that is scanned. The build fails when it does not exist. |
 | `packageName` | *required* | Package of the generated facade. |
 | `objectName` | `Resources` | Name of the generated facade object. |
-| `compression.enabled` | `true` | Whether compressible payloads are zlib compressed. |
-| `compression.level` | `6` | zlib level, `0` (store) to `9` (best). |
+| `compression.enabled` | `true` | Whether compressible payloads are compressed. |
+| `compression.algorithm` | `ZSTD` | `ZSTD` or `ZLIB`; zstd needs targets `zstd-kmp` supports, the build fails otherwise. |
+| `compression.level` | algorithm default | `1`..`22` for zstd (`3`), `0`..`9` for zlib (`6`). |
+| `accessors` | `NONE` | `NONE`, `WITHOUT_EXTENSION` (`Resources.images.logo`) or `WITH_EXTENSION` (`Resources.images.logo.png`). |
+| `cacheDecoded` | `true` | Whether the runtime keeps decoded resources in memory. |
 | `chunkSize` | `16384` | Payload bytes per generated string constant, `1` to `32768`. |
 | `chunksPerSourceFile` | `32` | Chunks per generated data source file. |
 
@@ -107,14 +120,43 @@ source set wiring is needed:
 | `readBytes(path: String): ByteArray?` | `null` when nothing is embedded at `path`. |
 | `readText(path: String): String?` | Same, decoded as UTF-8. |
 
+With `accessors` enabled, every directory becomes a nested object and every resource a `ByteArray` property:
+
+```kotlin
+val logo: ByteArray = Resources.images.logo            // WITHOUT_EXTENSION, from images/logo.png
+val icon: ByteArray = Resources.images.logo.png        // WITH_EXTENSION, same resource
+```
+
+`WITH_EXTENSION` splits file names on `.`, so `config/app.min.json` is `Resources.config.app.min.json`. Accessors that
+would collide - `logo.png` and `logo.jpg` without the extension - fail the build with a message naming both files.
+
 ## Platform support
 
-| Target | Decoder | Tested here |
-|---|---|---|
-| JVM, Android | `java.util.zip.Inflater` | `jvmTest` |
-| macOS, iOS, tvOS, watchOS (arm64, x64) | pure Kotlin inflater | `macosArm64Test` |
-| Linux x64 / arm64, Windows x64 | pure Kotlin inflater | compiled here, tested on their own hosts |
-| Kotlin/JS, Kotlin/Wasm (JS and WASI) | pure Kotlin inflater | `jsNodeTest`, `wasmJsNodeTest`, `wasmWasiNodeTest` |
+| Target | zlib | zstd | Tested here |
+|---|---|---|---|
+| JVM, Android | `java.util.zip.Inflater` | `zstd-kmp` | `jvmTest` |
+| macOS arm64, iOS, tvOS arm64/simulator | pure Kotlin inflater | `zstd-kmp` | `macosArm64Test`, the others compiled |
+| Linux x64 / arm64, Windows x64 | pure Kotlin inflater | `zstd-kmp` | compiled here, tested on their own hosts |
+| Kotlin/JS, Kotlin/Wasm (JS) | pure Kotlin inflater | `zstd-kmp`, npm init required | compiled here, tests run without zstd |
+| macOS x64, tvOS x64, watchOS, Kotlin/Wasm (WASI) | pure Kotlin inflater | - | compiled only |
+
+On Kotlin/JS and Kotlin/Wasm `zstd-kmp` drives an Emscripten build of zstd through its npm package. The host has to
+load that package and initialize it before the application starts:
+
+```html
+<script type="module">
+    import { initZstdKmp } from '@enaium/zstd-kmp';
+    await initZstdKmp();
+    await import('./my-kotlin-app.mjs');
+</script>
+```
+
+The JVM artifacts of `zstd-kmp` are compiled for Java 21, so JVM consumers that pin the Java runtime version have to
+pin 21 or newer.
+
+macOS x64, tvOS x64, watchOS and Kotlin/Wasm (WASI) have no zstd decoder yet, because
+[cn.enaium.zstd:zstd-kmp](https://github.com/Enaium/zstd-kmp) publishes no artifacts for them: the plugin fails the
+build with a hint to use `compression.algorithm ZLIB` when a project with such a target asks for zstd.
 
 Android has no target of its own: an `androidJvm` compilation consumes the JVM artifact, which is what
 `integration-tests/android-consumer` asserts. Test tasks of native targets other than the host's are disabled in this
@@ -180,10 +222,9 @@ the Central Portal, `signing.keyId`/`signing.password`/`signing.secretKeyRingFil
 
 ## Not implemented yet
 
-* Deduplication of identical resources: two files with the same content are embedded twice.
-* Caching of decoded resources: every read decodes again.
-* Type-safe accessors such as `Resources.images.logo`.
 * A platform `zlib` fast path for Kotlin/Native (the pure Kotlin inflater is used instead).
+* zstd on macOS x64, tvOS x64, watchOS and Kotlin/Wasm (WASI), which `cn.enaium.zstd:zstd-kmp` publishes no
+  artifacts for; those targets fall back to zlib.
 
 ## License
 

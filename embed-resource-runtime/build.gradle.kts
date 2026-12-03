@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "cn.enaium"
-version = "1.0.1"
+version = "1.1.0"
 
 kotlin {
     jvm {
@@ -62,9 +62,44 @@ kotlin {
         wasmJsMain.get().dependsOn(nonJvmMain)
         wasmWasiMain.get().dependsOn(nonJvmMain)
 
+        // cn.enaium.zstd:zstd-kmp publishes jvm, android, linux, mingw, macosArm64, iosArm64/iosX64/iosSimulatorArm64,
+        // tvosArm64/tvosSimulatorArm64, js and wasmJs variants, so the dependency lives in a source set that only those
+        // targets depend on.
+        val zstdMain by creating {
+            dependsOn(commonMain.get())
+            dependencies {
+                implementation(libs.zstd.kmp)
+            }
+        }
+        jvmMain.get().dependsOn(zstdMain)
+        linuxMain.get().dependsOn(zstdMain)
+        mingwMain.get().dependsOn(zstdMain)
+        macosArm64Main.get().dependsOn(zstdMain)
+        iosMain.get().dependsOn(zstdMain)
+        tvosArm64Main.get().dependsOn(zstdMain)
+        tvosSimulatorArm64Main.get().dependsOn(zstdMain)
+        jsMain.get().dependsOn(zstdMain)
+        wasmJsMain.get().dependsOn(zstdMain)
+
+        // The remaining targets report a clear error instead of failing dependency resolution.
+        val zstdUnsupportedMain by creating {
+            dependsOn(commonMain.get())
+        }
+        macosX64Main.get().dependsOn(zstdUnsupportedMain)
+        tvosX64Main.get().dependsOn(zstdUnsupportedMain)
+        watchosMain.get().dependsOn(zstdUnsupportedMain)
+        wasmWasiMain.get().dependsOn(zstdUnsupportedMain)
+
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+
+        // zstd round trips only exist on the targets that have a decoder.
+        val zstdTest by creating {
+            dependsOn(commonTest.get())
+        }
+        jvmTest.get().dependsOn(zstdTest)
+        macosArm64Test.get().dependsOn(zstdTest)
     }
 }
 

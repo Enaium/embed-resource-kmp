@@ -1,10 +1,12 @@
 package cn.enaium.resources.gradle
 
-import cn.enaium.resources.compressor.ZlibCompressor
+import cn.enaium.resources.compressor.CompressionAlgorithm
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
@@ -39,13 +41,34 @@ public abstract class EmbedResourcesTask : DefaultTask() {
     @get:Input
     public abstract val objectName: Property<String>
 
-    /** Whether compressible payloads are zlib compressed. */
+    /** Whether compressible payloads are compressed. */
     @get:Input
     public abstract val compressionEnabled: Property<Boolean>
 
-    /** zlib compression level. */
+    /** Compression format, see [EmbedResourceCompression.algorithm]. */
+    @get:Input
+    public abstract val compressionAlgorithm: Property<CompressionAlgorithm>
+
+    /** Compression level of [compressionAlgorithm]. */
     @get:Input
     public abstract val compressionLevel: Property<Int>
+
+    /** Type-safe accessors to generate, see [EmbedResourceExtension.accessors]. */
+    @get:Input
+    public abstract val accessorMode: Property<AccessorMode>
+
+    /** Whether the runtime keeps decoded resources in memory. */
+    @get:Input
+    public abstract val cacheDecoded: Property<Boolean>
+
+    /**
+     * Targets of the project that cannot decode zstd, see [EmbedResourceCompression.algorithm].
+     *
+     * The plugin fills this in from the Kotlin Multiplatform targets so that a zstd build fails here instead of at
+     * the first read on the device.
+     */
+    @get:Input
+    public abstract val zstdUnsupportedTargets: ListProperty<String>
 
     /** Payload bytes per generated string constant. */
     @get:Input
@@ -65,6 +88,7 @@ public abstract class EmbedResourcesTask : DefaultTask() {
         val objectName = Names.objectName(this.objectName.get())
         val chunkSize = this.chunkSize.get()
         val chunksPerSourceFile = this.chunksPerSourceFile.get()
+        val algorithm = compressionAlgorithm.get()
         val compressionLevel = this.compressionLevel.get()
         require(chunkSize in MIN_CHUNK_SIZE..MAX_CHUNK_SIZE) {
             "embedres.chunkSize must be between $MIN_CHUNK_SIZE and $MAX_CHUNK_SIZE but was $chunkSize"
@@ -72,8 +96,17 @@ public abstract class EmbedResourcesTask : DefaultTask() {
         require(chunksPerSourceFile > 0) {
             "embedres.chunksPerSourceFile must be positive but was $chunksPerSourceFile"
         }
-        require(compressionLevel in ZlibCompressor.MIN_LEVEL..ZlibCompressor.MAX_LEVEL) {
-            "embedres.compression.level must be between ${ZlibCompressor.MIN_LEVEL} and ${ZlibCompressor.MAX_LEVEL} but was $compressionLevel"
+        require(compressionLevel in algorithm.levelRange) {
+            "embedres.compression.level must be between ${algorithm.levelRange.first} and " +
+                "${algorithm.levelRange.last} for ${algorithm.id} but was $compressionLevel"
+        }
+        val unsupportedTargets = zstdUnsupportedTargets.get()
+        if (algorithm == CompressionAlgorithm.ZSTD && unsupportedTargets.isNotEmpty()) {
+            throw GradleException(
+                "embedres.compression.algorithm is ${algorithm.id}, which has no decoder on " +
+                    "${unsupportedTargets.joinToString()}; set embedres.compression.algorithm to " +
+                    "${CompressionAlgorithm.ZLIB.id} or remove those targets",
+            )
         }
 
         // Resources that disappeared, or whose path changed, must not survive in the generated sources.
@@ -81,9 +114,17 @@ public abstract class EmbedResourcesTask : DefaultTask() {
         output.deleteRecursively()
 
         val resourcesDirectory = sourceDirectory.get().asFile
-        val compressor = if (compressionEnabled.get()) ZlibCompressor(compressionLevel) else null
-        val embedded = ResourceEmbedder(compressor).embed(ResourceScanner.scan(resourcesDirectory.toPath()))
-        val sources = ResourceCodeGenerator(packageName, objectName, chunkSize, chunksPerSourceFile).generate(embedded)
+        val compression = compressionEnabled.get()
+        val compressor = if (compression) cn.enaium.resources.compressor.Compressors.of(algorithm, compressionLevel) else null
+        val embedded = ResourceEmbedder(compressor, algorithm).embed(ResourceScanner.scan(resourcesDirectory.toPath()))
+        val sources = ResourceCodeGenerator(
+            packageName = packageName,
+            objectName = objectName,
+            chunkSize = chunkSize,
+            chunksPerSourceFile = chunksPerSourceFile,
+            cacheDecoded = cacheDecoded.get(),
+            accessorMode = accessorMode.get(),
+        ).generate(embedded)
 
         val packageDirectory = output.toPath().resolve(packageName.replace('.', '/'))
         Files.createDirectories(packageDirectory)
@@ -92,12 +133,17 @@ public abstract class EmbedResourcesTask : DefaultTask() {
         }
 
         val originalBytes = embedded.sumOf { it.originalSize }
-        val payloadBytes = embedded.sumOf { it.payload.size }
+        val payloadBytes = embedded.distinctBy { "${it.algorithm.id}:${it.originalSize}:${it.hash}" }.sumOf { it.payload.size }
         logger.info(
-            "embedres: embedded {} resource(s), {} bytes of payload for {} bytes of resources",
+            "embedres: embedded {} resource(s) as {} unique payload(s), {} bytes for {} bytes of resources ({}), " +
+                "accessors {}, cache {}",
             embedded.size,
+            embedded.distinctBy { it.hash }.size,
             payloadBytes,
             originalBytes,
+            algorithm.id,
+            accessorMode.get(),
+            cacheDecoded.get(),
         )
     }
 

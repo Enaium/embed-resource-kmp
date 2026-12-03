@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "cn.enaium"
-version = "1.0.1"
+version = "1.1.0"
 
 kotlin {
     compilerOptions {
@@ -56,7 +56,7 @@ kotlin {
 
 dependencies {
     // Substituted by the compressor build, which is included by this build and by the repository's root build.
-    implementation("cn.enaium:embed-resource-compressor:1.0.1")
+    implementation("cn.enaium:embed-resource-compressor:1.1.0")
 
     // Only the Kotlin plugins that the consuming build applies are needed: the Kotlin Multiplatform and Kotlin/JVM
     // extensions are touched from plugin callbacks that run after those plugins are on the classpath.
@@ -74,7 +74,7 @@ gradlePlugin {
             id = "cn.enaium.embedresource"
             implementationClass = "cn.enaium.resources.gradle.EmbedResourcePlugin"
             displayName = "Embed resource"
-            description = "Embeds resource files into Kotlin Multiplatform sources as zlib compressed byte data."
+            description = "Embeds resource files into Kotlin sources as compressed byte data, decodable on every Kotlin target."
             tags.set(listOf("kotlin", "multiplatform", "resources", "embedding", "compression"))
 
             compatibility {
@@ -104,7 +104,7 @@ mavenPublishing {
 
     pom {
         name = "embed-resource-gradle-plugin"
-        description = "Gradle plugin that embeds resource files into Kotlin Multiplatform sources as zlib compressed byte data."
+        description = "Gradle plugin that embeds resource files into Kotlin sources as compressed byte data, decodable on every Kotlin target."
         url = "https://github.com/Enaium/embed-resource-kmp"
         licenses {
             license {

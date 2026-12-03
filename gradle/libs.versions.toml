@@ -2,9 +2,11 @@
 kotlin = "2.4.10"
 vanniktech = "0.37.0"
 pluginPublish = "2.2.1"
+zstd = "1.0.1-fixed.1.6.0"
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+zstd-kmp = { module = "cn.enaium.zstd:zstd-kmp", version.ref = "zstd" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

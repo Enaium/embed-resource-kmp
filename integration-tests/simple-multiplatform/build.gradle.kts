@@ -1,3 +1,4 @@
+import cn.enaium.resources.compressor.CompressionAlgorithm
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
@@ -25,6 +26,12 @@ kotlin {
 
 embedres {
     packageName.set("cn.enaium.sample.resources")
+
+    compression {
+        // js and wasmJs decode zstd through an npm package that the host has to initialize, which a Node test run
+        // does not do, so this sample keeps zlib and runs its tests unattended.
+        algorithm.set(CompressionAlgorithm.ZLIB)
+    }
 
     // Small chunks keep the fixture files small while still exercising several data files and chunks per resource;
     // the plugin defaults are covered by its own unit tests.

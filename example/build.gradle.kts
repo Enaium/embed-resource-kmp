@@ -1,6 +1,6 @@
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
+import cn.enaium.resources.gradle.AccessorMode
 
 plugins {
     kotlin("multiplatform")
@@ -16,15 +16,6 @@ kotlin {
         mainRun {
             mainClass.set("cn.enaium.example.MainKt")
         }
-    }
-
-    js {
-        nodejs()
-    }
-
-    @OptIn(ExperimentalWasmDsl::class)
-    wasmJs {
-        nodejs()
     }
 
     macosArm64()
@@ -44,6 +35,9 @@ embedres {
     // The plugin adds cn.enaium:embed-resource-runtime, which the repository's composite substitutes with the runtime
     // project: a project outside this repository depends on the plugin and the runtime from a repository instead.
     packageName.set("cn.enaium.example.resources")
+
+    // Resources.images.logo reads images/logo.png.
+    accessors.set(AccessorMode.WITHOUT_EXTENSION)
 
     compression {
         enabled.set(true)

@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "cn.enaium"
-version = "1.0.1"
+version = "1.1.0"
 
 kotlin {
     compilerOptions {
@@ -20,6 +20,8 @@ java {
 }
 
 dependencies {
+    implementation("com.github.luben:zstd-jni:1.6.0-1")
+
     testImplementation(kotlin("test"))
 }
 
@@ -38,7 +40,7 @@ mavenPublishing {
 
     pom {
         name = "embed-resource-compressor"
-        description = "zlib compression of resource payloads, used at build time by the cn.enaium.embedresource Gradle plugin."
+        description = "zlib and zstd compression of resource payloads, used at build time by the cn.enaium.embedresource Gradle plugin."
         url = "https://github.com/Enaium/embed-resource-kmp"
         licenses {
             license {

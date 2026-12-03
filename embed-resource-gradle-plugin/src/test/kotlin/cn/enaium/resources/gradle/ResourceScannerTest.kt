@@ -1,6 +1,8 @@
 package cn.enaium.resources.gradle
 
+import cn.enaium.resources.compressor.CompressionAlgorithm
 import cn.enaium.resources.compressor.ZlibCompressor
+import cn.enaium.resources.compressor.ZstdCompressor
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Random
@@ -78,11 +80,25 @@ class ResourceEmbedderTest {
         val file = root.resolve("data.json")
         file.writeText(repetitiveJson())
 
-        val embedded = ResourceEmbedder(ZlibCompressor()).embed(listOf(ScannedResource("data.json", file))).single()
+        val embedded = embed(root, "data.json", ZlibCompressor(), CompressionAlgorithm.ZLIB)
 
         assertTrue(embedded.compressed)
         assertTrue(embedded.payload.size < embedded.originalSize)
+        assertEquals(CompressionAlgorithm.ZLIB, embedded.algorithm)
         assertEquals(file.toFile().length().toInt(), embedded.originalSize)
+    }
+
+    @Test
+    fun compressesWithZstd() {
+        val root = createTempDirectory("embed-resources")
+        val file = root.resolve("data.json")
+        file.writeText(repetitiveJson())
+
+        val embedded = embed(root, "data.json", ZstdCompressor(), CompressionAlgorithm.ZSTD)
+
+        assertTrue(embedded.compressed)
+        assertTrue(embedded.payload.size < embedded.originalSize)
+        assertEquals(CompressionAlgorithm.ZSTD, embedded.algorithm)
     }
 
     @Test
@@ -92,7 +108,7 @@ class ResourceEmbedderTest {
         val bytes = ByteArray(4096).also { Random(1).nextBytes(it) }
         Files.write(file, bytes)
 
-        val embedded = ResourceEmbedder(ZlibCompressor()).embed(listOf(ScannedResource("blob.bin", file))).single()
+        val embedded = embed(root, "blob.bin", ZstdCompressor(), CompressionAlgorithm.ZSTD)
 
         assertEquals(false, embedded.compressed)
         assertEquals(bytes.toList(), embedded.payload.toList())
@@ -104,7 +120,7 @@ class ResourceEmbedderTest {
         val file = root.resolve("data.json")
         file.writeText(repetitiveJson())
 
-        val embedded = ResourceEmbedder(null).embed(listOf(ScannedResource("data.json", file))).single()
+        val embedded = embed(root, "data.json", null, CompressionAlgorithm.ZSTD)
 
         assertEquals(false, embedded.compressed)
         assertEquals(file.toFile().length().toInt(), embedded.payload.size)
@@ -115,12 +131,31 @@ class ResourceEmbedderTest {
         val root = createTempDirectory("embed-resources")
         val file = Files.createFile(root.resolve("empty.txt"))
 
-        val embedded = ResourceEmbedder(ZlibCompressor()).embed(listOf(ScannedResource("empty.txt", file))).single()
+        val embedded = embed(root, "empty.txt", ZstdCompressor(), CompressionAlgorithm.ZSTD)
 
         assertEquals(0, embedded.originalSize)
         assertEquals(false, embedded.compressed)
         assertEquals(0, embedded.payload.size)
     }
+
+    @Test
+    fun hashesIdenticalContentIdentically() {
+        val root = createTempDirectory("embed-resources")
+        root.resolve("a.txt").writeText("same content")
+        root.resolve("b.txt").writeText("same content")
+        root.resolve("c.txt").writeText("other content")
+
+        val embedded = ResourceEmbedder(ZstdCompressor(), CompressionAlgorithm.ZSTD)
+            .embed(ResourceScanner.scan(root))
+            .associateBy { it.path }
+
+        assertEquals(embedded.getValue("a.txt").hash, embedded.getValue("b.txt").hash)
+        assertTrue(embedded.getValue("a.txt").hash != embedded.getValue("c.txt").hash)
+        assertEquals(embedded.getValue("a.txt").payload.toList(), embedded.getValue("b.txt").payload.toList())
+    }
+
+    private fun embed(root: Path, path: String, compressor: cn.enaium.resources.compressor.Compressor?, algorithm: CompressionAlgorithm): EmbeddedResource =
+        ResourceEmbedder(compressor, algorithm).embed(listOf(ScannedResource(path, root.resolve(path)))).single()
 
     private fun repetitiveJson(): String = "{\"repeated\":\"" + "value-".repeat(200) + "\"}"
 }

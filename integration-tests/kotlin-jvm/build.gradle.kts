@@ -1,3 +1,4 @@
+import cn.enaium.resources.gradle.AccessorMode
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -7,13 +8,15 @@ plugins {
 
 kotlin {
     compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
+        // cn.enaium.zstd:zstd-kmp publishes its JNI artifacts for Java 21, so a consumer that pins the Java runtime
+        // version has to pin 21 or newer.
+        jvmTarget.set(JvmTarget.JVM_21)
     }
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
 }
 
 dependencies {
@@ -25,6 +28,9 @@ embedres {
     // sources to `main` instead of `commonMain`.
     sourceDirectory.set(layout.projectDirectory.dir("src/main/resources"))
     packageName.set("cn.enaium.sample.jvm.resources")
+
+    // Resources.messages.hello.txt reads messages/hello.txt.
+    accessors.set(AccessorMode.WITH_EXTENSION)
 }
 
 tasks.test {

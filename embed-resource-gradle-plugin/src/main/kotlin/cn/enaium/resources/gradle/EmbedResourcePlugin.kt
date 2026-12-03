@@ -4,6 +4,7 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 /**
  * Embeds the files of a resources directory into the Kotlin sources of a Kotlin Multiplatform or Kotlin/JVM project.
@@ -35,21 +36,27 @@ public class EmbedResourcePlugin : Plugin<Project> {
             task.packageName.set(embedres.packageName)
             task.objectName.set(embedres.objectName)
             task.compressionEnabled.set(embedres.compression.enabled)
+            task.compressionAlgorithm.set(embedres.compression.algorithm)
             task.compressionLevel.set(embedres.compression.level)
+            task.accessorMode.set(embedres.accessors)
+            task.cacheDecoded.set(embedres.cacheDecoded)
             task.chunkSize.set(embedres.chunkSize)
             task.chunksPerSourceFile.set(embedres.chunksPerSourceFile)
+            task.zstdUnsupportedTargets.set(emptyList())
             task.outputDirectory.set(target.layout.buildDirectory.dir(GENERATED_DIRECTORY))
         }
 
         val generatedSources = embedResources.flatMap { task -> task.outputDirectory }
 
         target.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
-            target.extensions.getByType(KotlinMultiplatformExtension::class.java)
-                .sourceSets
-                .named("commonMain") { sourceSet ->
-                    sourceSet.kotlin.srcDir(generatedSources)
-                    sourceSet.dependencies { implementation(RUNTIME_DEPENDENCY) }
-                }
+            val kotlin = target.extensions.getByType(KotlinMultiplatformExtension::class.java)
+            embedResources.configure { task ->
+                task.zstdUnsupportedTargets.set(target.provider { unsupportedZstdTargets(kotlin) })
+            }
+            kotlin.sourceSets.named("commonMain") { sourceSet ->
+                sourceSet.kotlin.srcDir(generatedSources)
+                sourceSet.dependencies { implementation(RUNTIME_DEPENDENCY) }
+            }
         }
 
         target.pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
@@ -63,6 +70,21 @@ public class EmbedResourcePlugin : Plugin<Project> {
             }
         }
     }
+
+    /** Targets whose runtime has no zstd decoder, see [EmbedResourceCompression.algorithm]. */
+    internal fun unsupportedZstdTargets(kotlin: KotlinMultiplatformExtension): List<String> =
+        kotlin.targets
+            .filter { kotlinTarget ->
+                when (kotlinTarget.platformType) {
+                    KotlinPlatformType.wasm -> kotlinTarget.name == "wasmWasi"
+                    KotlinPlatformType.native -> kotlinTarget.name.startsWith("watchos") ||
+                        kotlinTarget.name == "macosX64" ||
+                        kotlinTarget.name == "tvosX64"
+                    else -> false
+                }
+            }
+            .map { kotlinTarget -> kotlinTarget.name }
+            .sorted()
 
     public companion object {
 

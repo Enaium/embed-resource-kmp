@@ -18,10 +18,10 @@ internal class TestPayload(
     val plain: () -> ByteArray,
 )
 
-private fun testPayload(name: String, compressed: String, plain: () -> ByteArray): TestPayload =
+internal fun testPayload(name: String, compressed: String, plain: () -> ByteArray): TestPayload =
     TestPayload(name, compressed, plain)
 
-private fun repetitive(lines: Int): ByteArray = buildString {
+internal fun repetitive(lines: Int): ByteArray = buildString {
     val unit = "The quick brown fox jumps over the lazy dog. "
     for (line in 0 until lines) {
         append(line.toString().padStart(4, '0')).append(' ')

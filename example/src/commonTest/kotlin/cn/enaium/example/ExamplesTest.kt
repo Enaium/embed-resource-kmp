@@ -1,5 +1,6 @@
 package cn.enaium.example
 
+import cn.enaium.example.resources.Resources
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -13,9 +14,29 @@ class ExamplesTest {
     @Test
     fun listsTheEmbeddedResources() {
         assertEquals(
-            listOf("config/app.properties", "i18n/en.txt", "i18n/zh.txt", "images/logo.png", "text/about.txt"),
+            listOf(
+                "config/app.properties",
+                "i18n/en.txt",
+                "i18n/zh.txt",
+                "images/logo-copy.png",
+                "images/logo.png",
+                "text/about.txt",
+            ),
             Examples.paths(),
         )
+    }
+
+    @Test
+    fun readsResourcesThroughTypeSafeAccessors() {
+        assertEquals(Resources.readText("text/about.txt"), Resources.text.about.decodeToString())
+        assertEquals(Resources.readText("config/app.properties"), Resources.config.app.decodeToString())
+        assertEquals(Resources.readText("i18n/en.txt"), Resources.i18n.en.decodeToString())
+    }
+
+    @Test
+    fun identicalResourcesShareOnePayload() {
+        assertContentEquals(Resources.images.logo, Resources.images.`logo-copy`)
+        assertEquals(Resources.readBytes("images/logo.png")!!.size, Resources.readBytes("images/logo-copy.png")!!.size)
     }
 
     @Test
@@ -45,12 +66,7 @@ class ExamplesTest {
     fun readsBinaryResources() {
         assertTrue(Branding.isEmbedded)
         assertEquals(1500, Branding.logoSize)
-
-        val logo = Branding.logo
-        assertEquals(1500, logo.size)
-        val again = Branding.logo
-        assertContentEquals(logo, again)
-        assertFalse(logo === again, "every read returns a fresh array")
+        assertContentEquals(Resources.images.logo, Branding.logo)
     }
 
     @Test
@@ -70,7 +86,7 @@ class ExamplesTest {
         val summary = Examples.summary()
 
         assertTrue(summary.contains("platform      : $platformName"))
-        assertTrue(summary.contains("resources     : 5"))
+        assertTrue(summary.contains("resources     : 6"))
         assertTrue(summary.contains("zh            : 你好，来自内嵌资源！"))
         assertTrue(summary.contains("missing       : null"))
     }

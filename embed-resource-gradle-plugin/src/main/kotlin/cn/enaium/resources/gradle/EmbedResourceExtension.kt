@@ -51,6 +51,25 @@ public abstract class EmbedResourceExtension @Inject constructor(
     public val compression: EmbedResourceCompression = objects.newInstance(EmbedResourceCompression::class.java)
 
     /**
+     * Type-safe accessors to write next to the path based facade. Defaults to [AccessorMode.NONE].
+     *
+     * ```kotlin
+     * embedres {
+     *     accessors.set(AccessorMode.WITH_EXTENSION)   // Resources.images.logo.png
+     * }
+     * ```
+     */
+    public val accessors: Property<AccessorMode> = objects.property(AccessorMode::class.java)
+        .convention(AccessorMode.NONE)
+
+    /**
+     * Whether the runtime keeps decoded resources in memory, so that later reads do not decode again.
+     *
+     * Resources with identical content share one decoded entry. Defaults to `true`.
+     */
+    public val cacheDecoded: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
+
+    /**
      * Configures [compression] from a build script:
      *
      * ```kotlin
